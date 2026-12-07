@@ -61,13 +61,15 @@ jobs:
           cd "$(dirname "${{ steps.inspect.outputs.build_script }}")"
           bash ./build-web.sh
 
-      - name: Upload compiled web build
-        if: success()
+      - name: Upload engine and web build outputs (including partial outputs after an asset error)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nova-web-build
+          name: nova-build-intermediates
           path: |
             _source/**/index.html
+            _source/**/sauerbraten.html
+            _source/**/*.js
             _source/**/*.wasm
             _source/**/*.data
-          if-no-files-found: error
+          if-no-files-found: warn
