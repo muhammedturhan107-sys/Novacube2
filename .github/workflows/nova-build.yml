@@ -67,8 +67,26 @@ jobs:
           test -f "$MAKEFILE"
           # WebGL2 exposes the GLES float variants; map legacy desktop GL calls before compiling.
           sed -i 's/^CXXFLAGS= -O1/CXXFLAGS= -DglClearDepth=glClearDepthf -DglDepthRange=glDepthRangef -O1/' "$MAKEFILE"
-          cd "$(dirname "${{ steps.inspect.outputs.build_script }}")"
+          BUILD_DIR="$(dirname "${{ steps.inspect.outputs.build_script }}")"
+          # The uploaded source archive intentionally lacks packages/. Without
+          # nullglob, Bash passes the literal packages/*/ pattern to file_packager.
+          python3 - "$BUILD_DIR/build-web.sh" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          needle = "for d in packages/*/; do"
+          if needle not in s:
+              raise SystemExit("Expected asset loop not found in build-web.sh")
+          s = s.replace(needle, "shopt -s nullglob\nfor d in packages/*/; do", 1)
+          p.write_text(s)
+          PY
+          cd "$BUILD_DIR"
           bash ./build-web.sh
+          test -s sauerbraten.html
+          test -s gamedata.data
+          test -s gamedata.js
+          echo "Validated WebAssembly and asset package outputs."
 
       - name: Upload engine and web build outputs (including partial outputs after an asset error)
         if: always()
