@@ -1,0 +1,76 @@
+name: NOVA build attempt
+
+on:
+  push:
+    paths:
+      - 'Cube2-Sauerbraten-main.zip'
+      - '.github/workflows/nova-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded source archive
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test -f Cube2-Sauerbraten-main.zip
+          mkdir -p _source
+          unzip -q Cube2-Sauerbraten-main.zip -d _source
+          find _source -maxdepth 3 -type f | head -200
+
+      - name: Locate web build script and required game data
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_SCRIPT="$(find _source -type f -name 'build-web.sh' -print -quit)"
+          if [ -z "$BUILD_SCRIPT" ]; then
+            echo "::error::build-web.sh was not found in the uploaded source archive."
+            exit 1
+          fi
+          SOURCE_ROOT="$(dirname "$(dirname "$BUILD_SCRIPT")")"
+          echo "build_script=$BUILD_SCRIPT" >> "$GITHUB_OUTPUT"
+          echo "source_root=$SOURCE_ROOT" >> "$GITHUB_OUTPUT"
+          echo "Build script: $BUILD_SCRIPT"
+          echo "Source root: $SOURCE_ROOT"
+          if [ ! -d "$SOURCE_ROOT/data" ]; then
+            echo "::error::Required data/ directory is missing."
+            exit 1
+          fi
+          if [ ! -d "$SOURCE_ROOT/packages" ]; then
+            echo "::error::Required packages/ game-content directory is missing. The engine source alone cannot produce a playable build."
+            exit 1
+          fi
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      - name: Compile WebAssembly game
+        shell: bash
+        run: |
+          set -euxo pipefail
+          source "$EMSDK/emsdk_env.sh"
+          cd "$(dirname "${{ steps.inspect.outputs.build_script }}")"
+          bash ./build-web.sh
+
+      - name: Upload compiled web build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-web-build
+          path: |
+            _source/**/index.html
+            _source/**/*.wasm
+            _source/**/*.data
+          if-no-files-found: error
