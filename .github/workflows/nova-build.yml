@@ -41,6 +41,10 @@ jobs:
           echo "source_root=$SOURCE_ROOT" >> "$GITHUB_OUTPUT"
           echo "Build script: $BUILD_SCRIPT"
           echo "Source root: $SOURCE_ROOT"
+          echo "----- build-web.sh contents -----"
+          sed -n "1,240p" "$BUILD_SCRIPT"
+          echo "----- asset directory listing -----"
+          find "$SOURCE_ROOT" -maxdepth 2 -type d -print | sort
           for item in data packages; do
             if [ ! -d "$SOURCE_ROOT/$item" ]; then
               echo "::warning::$item/ is missing. The engine may compile, but the resulting game may lack runtime assets."
