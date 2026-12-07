@@ -58,6 +58,11 @@ jobs:
         run: |
           set -euxo pipefail
           source "$EMSDK/emsdk_env.sh"
+          SOURCE_ROOT="${{ steps.inspect.outputs.source_root }}"
+          MAKEFILE="$SOURCE_ROOT/src/Makefile.emscripten"
+          test -f "$MAKEFILE"
+          # WebGL2 exposes the GLES float variants; map legacy desktop GL calls before compiling.
+          sed -i 's/^CXXFLAGS= -O1/CXXFLAGS= -DglClearDepth=glClearDepthf -DglDepthRange=glDepthRangef -O1/' "$MAKEFILE"
           cd "$(dirname "${{ steps.inspect.outputs.build_script }}")"
           bash ./build-web.sh
 
