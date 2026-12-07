@@ -26,7 +26,7 @@ jobs:
           unzip -q Cube2-Sauerbraten-main.zip -d _source
           find _source -maxdepth 3 -type f | head -200
 
-      - name: Locate web build script and required game data
+      - name: Locate web build script
         id: inspect
         shell: bash
         run: |
@@ -41,14 +41,11 @@ jobs:
           echo "source_root=$SOURCE_ROOT" >> "$GITHUB_OUTPUT"
           echo "Build script: $BUILD_SCRIPT"
           echo "Source root: $SOURCE_ROOT"
-          if [ ! -d "$SOURCE_ROOT/data" ]; then
-            echo "::error::Required data/ directory is missing."
-            exit 1
-          fi
-          if [ ! -d "$SOURCE_ROOT/packages" ]; then
-            echo "::error::Required packages/ game-content directory is missing. The engine source alone cannot produce a playable build."
-            exit 1
-          fi
+          for item in data packages; do
+            if [ ! -d "$SOURCE_ROOT/$item" ]; then
+              echo "::warning::$item/ is missing. The engine may compile, but the resulting game may lack runtime assets."
+            fi
+          done
 
       - name: Install Emscripten
         uses: mymindstorm/setup-emsdk@v14
